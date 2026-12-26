@@ -1,6 +1,23 @@
 mod grid;
 mod storage;
 mod view;
+mod help;
+
+pub const SUBTITLE: &str = "Draw and export pixel art";
+pub const GUIDE: &[(&str, &str)] = &[
+    ("Make a tiny icon",
+     "Choose a grid size and a color. Hold a square to preview your pixel. Slide to aim, then lift to place it. Release outside the grid to cancel."),
+    ("Try a heart",
+     "Turn on Mirror X and draw half a heart. The other side appears as you go. Mirror Y reflects marks from top to bottom."),
+    ("Fill a shape",
+     "Close the outline, choose Fill and tap inside. Paint spreads through matching squares that share an edge. Undo reverses the whole fill."),
+    ("Zoom in",
+     "Tap + for larger squares. Choose Pan and drag to move around, then select Pencil to keep drawing."),
+    ("Check actual size",
+     "The two small previews show your icon on light and dark backgrounds. Tap Mono for a single ink."),
+    ("Keep a copy",
+     "Each grid saves separately. Export a transparent PNG, a PPM on white or Rust bitmasks for your app."),
+];
 
 use grid::Grid;
 use std::{io, path::Path, sync::mpsc::RecvTimeoutError, time::{Duration, Instant}};
@@ -196,27 +213,39 @@ fn main() -> io::Result<()> {
     let fonts = Typography::load();
     let dir = Path::new(DIR);
     let mut app = App::new(dir);
+    let mut guide = help::Guide::default();
     let mut dirty = true;
     loop {
+        dirty |= guide.tick();
         if dirty {
-            view::draw(&app,&mut canvas,&fonts);
+            if !guide.open() {
+                view::draw(&app,&mut canvas,&fonts);
+            }
+            guide.draw(&mut canvas, &fonts);
             screen.show_all(&canvas);
             dirty = false;
         }
         let wait = app.message.as_ref().map_or(Duration::from_secs(3600), |(_,t)| t.saturating_duration_since(Instant::now()));
-        match events.recv_timeout(wait) {
+        match events.recv_timeout(guide.wait(wait)) {
             Ok(e) if e.kind == LIFECYCLE => {
                 app.cancel();
+                guide.cancel_touch();
                 if e.value == QUIT { return Ok(()); }
                 dirty |= e.focus_gained();
             }
+            Ok(e) if guide.handle(&e, !app.export && app.pressed.is_none()) => dirty = true,
             Ok(e) if e.kind == TOUCH_DOWN => { app.down(e.x,e.y);dirty=true; }
             Ok(e) if e.kind == TOUCH_MOVE => { dirty |= app.drag(e.x,e.y); }
             Ok(e) if e.kind == TOUCH_UP => {
                 if app.up(e.x,e.y,dir) { violet::haptic("tick"); }
                 dirty = true;
             }
-            Err(RecvTimeoutError::Timeout) => { app.message=None;dirty=true; }
+            Err(RecvTimeoutError::Timeout) => {
+                if app.message.as_ref().is_some_and(|(_, until)| *until <= Instant::now()) {
+                    app.message = None;
+                    dirty = true;
+                }
+            }
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
             _ => {}
         }

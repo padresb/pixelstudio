@@ -27,7 +27,7 @@ pub fn hit(a:&App,x:i32,y:i32) -> Option<Action> {
     }
     match y {
         32..=80 if x<82 && a.grid().can_undo() => Some(Undo),
-        32..=80 if x>275 => Some(Export),
+        32..=80 if (251..310).contains(&x) => Some(Export),
         85..=126 if x<200 => Some(Size(((x-8)/64) as usize)),
         480..=523 if x<60 && a.zoom>1 => Some(Zoom(-1)),
         480..=523 if x>=300 && a.zoom<4 => Some(Zoom(1)),
@@ -114,9 +114,9 @@ fn board(c:&mut Canvas,a:&App,g:&Grid) {
 
 fn edit(c:&mut Canvas,f:&Typography,a:&App) {
     let g = a.preview.as_ref().map_or_else(|| a.grid(),|p| &p.2);
-    st::name(c,f,"Pixel Studio",st::NAME_TOP);
-    st::words_centred(c,f,"Undo",42.,49.,if a.grid().can_undo(){ INK } else { 0xff93939b });
-    st::words_centred(c,f,"Export",315.,49.,INK);
+    crate::help::header_ink(c,f,"Pixel Studio",crate::SUBTITLE,INK,SUB);
+    st::words_centred(c,f,"Undo",34.,35.,if a.grid().can_undo(){ INK } else { 0xff93939b });
+    st::words_centred(c,f,"Export",280.,35.,INK);
     for (i,n) in SIZES.iter().enumerate() {
         button(c,f,a,Size(i),[8.+64.*i as f32,85.,61.,41.],&format!("{n}×{n}"),i==a.index,true);
     }
@@ -179,6 +179,9 @@ pub fn draw(a:&App,c:&mut Canvas,f:&Typography) {
         else if a.export { "New files in /data/pixelstudio/" }
         else if a.tool==Tool::Pan { "Drag to move. Choose Pencil to draw." }
         else if a.preview.is_some() { "Lift to apply. Slide off the grid to cancel." }
+        else if a.grid().is_empty() && a.tool==Tool::Pencil && !a.grid().mono {
+            "Pick a color and tap a square to draw."
+        }
         else if a.grid().mono { "Choose a color to return to color mode." }
         else { "Hold to preview a pixel. Lift to place it." };
     label(c,f,&f.fit(fp::t().caption,hint,334.),180.,719.,SUB);

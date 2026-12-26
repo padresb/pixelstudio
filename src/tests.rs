@@ -147,14 +147,14 @@ fn export_writes_unique_files_and_clear_is_undoable() {
     let g = a.grid().clone();
     for (i,(ext,bytes)) in [("png",g.png()),("rs",g.rust().into_bytes()),("ppm",g.ppm(0xffffffff))].into_iter().enumerate() {
         for n in 1..=2 {
-            tap(&mut a,610,100,&dir.0);
+            tap(&mut a,560,100,&dir.0);
             assert!(a.export);
             tap(&mut a,350,814+152*i as i32,&dir.0);
             assert!(!a.export);
             assert_eq!(fs::read(dir.0.join(format!("icon16-{n:03}.{ext}"))).unwrap(),bytes);
         }
     }
-    tap(&mut a,620,110,&dir.0);
+    tap(&mut a,560,110,&dir.0);
     tap(&mut a,300,1320,&dir.0);
     assert!(a.grid().is_empty());
     tap(&mut a,60,110,&dir.0);
@@ -212,4 +212,21 @@ fn rendered_icon_and_loupe_use_real_screen_geometry() {
             fs::write(Path::new(&dir).join(format!("{name}.bmp")),image).unwrap();
         }
     }
+}
+
+#[test]
+fn help_area_is_separate_from_export_and_first_pixel_updates_the_hint() {
+    let dir = Scratch::create("guide");
+    let mut a = App::new(&dir.0);
+    let mut c = violet::Canvas::new(720,1600);
+    let f = Typography::load();
+    assert_eq!(view::hit(&a,668,100), None);
+    assert_eq!(view::hit(&a,560,100), Some(Action::Export));
+    view::draw(&a,&mut c,&f);
+    let subtitle = c.px[118*720..150*720].to_vec();
+    let hint = c.px[1420*720..1490*720].to_vec();
+    assert!(tap(&mut a,360,500,&dir.0));
+    view::draw(&a,&mut c,&f);
+    assert!(subtitle == c.px[118*720..150*720]);
+    assert!(hint != c.px[1420*720..1490*720]);
 }
